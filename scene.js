@@ -24,7 +24,9 @@ function mount(box, opts){
   if (frame) return frame;
   const c = cfg();
   frame = document.createElement('iframe');
-  frame.src = (c.thu_muc || 'phoi-canh-3d/') + 'index.html';
+  // Gắn số phiên bản cho chính trang cảnh, không thì trình duyệt giữ bản cũ trong cache
+  // và nạp lại đúng các module cũ dù máy chủ đã có bản mới.
+  frame.src = (c.thu_muc || 'phoi-canh-3d/') + 'index.html?v=' + encodeURIComponent(c.ver || '1');
   frame.title = 'Phối cảnh 3D khu đất';
   frame.allow = 'fullscreen';
   frame.setAttribute('allowfullscreen','');
