@@ -51,6 +51,31 @@ dữ liệu ra JSON bất cứ lúc nào ở mục Cài đặt.
 
 Khi chưa cấu hình máy chủ, phần mềm lưu tạm trong trình duyệt để chạy thử.
 
+## Phối cảnh 3D khu đất
+
+Thẻ **Tổng quan** có hai chế độ xem: **Phối cảnh khu** (mô hình thật của khu đất, kèm đường,
+cây, xe, nắng theo giờ thật tại công trình) và **Sơ đồ khối** (mô hình khối đơn giản, nhẹ).
+
+Mô hình nằm trong `phoi-canh-3d/` và chạy trong iframe riêng, nói chuyện với phần mềm bằng
+`postMessage` (`scene.js`). Nhờ tách khung mà mô hình nặng không kéo chậm phần vận hành, và
+đổi mô hình cho công trình khác chỉ là thay thư mục cảnh rồi sửa `scene.toa` trong `site.json`.
+
+Phần mềm đẩy lên cảnh:
+
+- **Màu tầng** theo trạng thái — đỏ nhấp nháy là sự cố, vàng là cảnh báo, xám là mất kết nối.
+- **Cờ cảnh báo** cắm đúng tầng, tối đa ba cái và mỗi tầng một cái, vì nhìn từ xa nhiều nhãn
+  hơn là đè lên nhau không đọc được.
+- **Đèn** tắt khi ngoài giờ vận hành.
+
+Cảnh gửi về: chạm vào một tầng thì phần mềm mở đúng tầng đó; chạm vào cờ thì mở cảnh báo
+tương ứng. Mở tầng từ bất cứ đâu trong phần mềm thì cảnh cũng bay tới tầng đó.
+
+Tầng hầm không thể hiện được trên khối nhà nên bỏ qua; chọn hầm ở thanh tầng bên phải.
+
+Gói cảnh nặng khoảng 9 MB (mô hình GLB nhúng trong `canh.json`), nên lần mở đầu mất vài giây.
+Đường, nhà và cầu lấy từ OpenStreetMap, giấy phép buộc ghi nguồn — dòng ghi nguồn ở góc dưới
+cảnh phải giữ nguyên.
+
 ## Danh mục điểm — cách lắp cho toà nhà thứ hai
 
 Cây thiết bị không nằm trong mã nguồn mà nằm trong một file danh mục điểm, đúng thứ kỹ sư
@@ -156,6 +181,8 @@ khi không có internet.
 |---|---|
 | `site.js` | cấu hình từng toà nhà, lưu trữ tại chỗ |
 | `tags.js` | thư viện loại thiết bị, nhãn ngữ nghĩa, đọc/kiểm tra danh mục điểm |
+| `scene.js` | cầu nối tới phối cảnh 3D khu đất |
+| `phoi-canh-3d/` | gói mô hình khu đất, chạy độc lập trong iframe |
 | `auth.js` | đăng nhập, phân quyền, khoá màn hình |
 | `history.js` | chốt sổ và đọc lại lịch sử dài hạn |
 | `stats.js` | phân rã phụ tải, dự báo, dự phóng hoá đơn, bản đồ nhiệt, rủi ro hỏng hóc |

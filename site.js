@@ -16,6 +16,7 @@ const DEFAULT = {
   ops:      { schedOn:'07:00', schedOff:'18:00', sat:true, sun:false },
   storage:  { mode:'local', api:'', cloud:'', push:'manual', points:'' },  // local | server ; cloud: đẩy lên internet ; points: file danh mục điểm bàn giao kèm
   auth:     { salt:'', users:[] },   // chỉ dùng khi chưa có máy chủ tại toà nhà (chế độ trình diễn)
+  scene:    { thu_muc:'phoi-canh-3d/', toa:'' },   // phối cảnh khu đất; toa: toà đại diện công trình này
 };
 
 let cfg = JSON.parse(JSON.stringify(DEFAULT));

@@ -44,6 +44,14 @@ main{position:relative;overflow:hidden}
 .pane{position:absolute;inset:0;display:grid;overflow:hidden}
 /* ---- tổng quan ---- */
 #pane-tower{grid-template-rows:minmax(42%,1fr) auto}
+#pane-tower>#scene,#pane-tower>#stage{grid-row:1;grid-column:1}
+#scene{position:relative;overflow:hidden;background:#0f1218}
+#scene iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+.sload{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px;text-align:center;padding:20px;pointer-events:none}
+.tviews{position:absolute;left:10px;top:10px;z-index:7;display:flex;gap:4px;background:rgba(11,15,22,.74);backdrop-filter:blur(8px);border:1px solid var(--line-2);border-radius:9px;padding:3px}
+.tviews button{border-radius:7px;padding:6px 10px;font-size:11.5px;font-weight:600;color:var(--ink-2);min-height:30px}
+.tviews button.on{background:var(--accent);color:#06222A}
+.hint3d{top:48px}
 #stage{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%, #16202E 0%, #0B0F16 60%)}
 #stage canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
 #fps{position:absolute;left:10px;bottom:8px;font-family:var(--mono);font-size:10.5px;color:var(--muted);pointer-events:none}
@@ -390,9 +398,11 @@ svg.riser .rr{fill:#A6B0C0;font-size:10px;text-anchor:end;font-family:var(--mono
   </div>
   <main>
     <section class="pane" id="pane-tower">
+      <div class="tviews"><button data-tv="khu" class="on">Phối cảnh khu</button><button data-tv="khoi">Sơ đồ khối</button></div>
+      <div id="scene"><div class="sload" id="sload">Đang tải phối cảnh khu đất…</div></div>
       <div id="stage">
         <div class="loading" id="loading">Đang dựng mô hình…</div>
-        <div class="hint3d">Chạm vào một sàn để vào quản lý tầng</div>
+        <div class="hint3d" id="hint3d">Chạm vào một sàn để vào quản lý tầng</div>
         <div id="fps"></div>
         <div id="floors"></div>
       </div>
@@ -464,22 +474,23 @@ svg.riser .rr{fill:#A6B0C0;font-size:10px;text-anchor:end;font-family:var(--mono
 <div class="toast" id="toast"></div>
 <span id="alCount" hidden></span>
 
-<script src="tags.js?v=6"></script>
-<script src="site.js?v=6"></script>
-<script src="auth.js?v=6"></script>
-<script src="history.js?v=6"></script>
-<script src="stats.js?v=6"></script>
-<script src="dash.js?v=6"></script>
-<script src="plan.js?v=6"></script>
-<script src="alarms.js?v=6"></script>
-<script src="health.js?v=6"></script>
-<script src="energy.js?v=6"></script>
-<script src="work.js?v=6"></script>
-<script src="occ.js?v=6"></script>
+<script src="tags.js?v=7"></script>
+<script src="scene.js?v=7"></script>
+<script src="site.js?v=7"></script>
+<script src="auth.js?v=7"></script>
+<script src="history.js?v=7"></script>
+<script src="stats.js?v=7"></script>
+<script src="dash.js?v=7"></script>
+<script src="plan.js?v=7"></script>
+<script src="alarms.js?v=7"></script>
+<script src="health.js?v=7"></script>
+<script src="energy.js?v=7"></script>
+<script src="work.js?v=7"></script>
+<script src="occ.js?v=7"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="floor3d.js?v=6"></script>
-<script src="fdd.js?v=6"></script>
-<script src="ops.js?v=6"></script>
+<script src="floor3d.js?v=7"></script>
+<script src="fdd.js?v=7"></script>
+<script src="ops.js?v=7"></script>
 <script>
 (function(){
   var el=document.getElementById('loading');

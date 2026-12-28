@@ -8,7 +8,7 @@ const HEX={ok:0x2BD37A, warn:0xF5B23C, alarm:0xFF5A5A, off:0x5A6678};
 const ST_VN={ok:'Bình thường', warn:'Cảnh báo', alarm:'Sự cố', off:'Mất kết nối'};
 const worstOf = ds => ds.reduce((m,d)=>d.status==='alarm'?'alarm':((d.status==='warn'||d.status==='off')&&m!=='alarm'?(d.status==='off'?'off':'warn'):m),'ok');
 
-const view={tab:'tower', floor:'F10', sub:'plan', sel:null, alFilter:'all', ackFor:null,
+const view={tab:'tower', towerView:'khu', floor:'F10', sub:'plan', sel:null, alFilter:'all', ackFor:null,
   shelveFor:null, opSub:'health', wkFilter:'open', wkFor:null, fddCat:'all'};
 const OPS = { connected:true, lastTick:Date.now(), kwh:0,
   sched:{on:'07:00', off:'18:00', mode:'auto', sat:true, sun:false},
@@ -498,12 +498,14 @@ function setTab(t){ view.tab=t;
   if(t==='tower'){ dirty=true; resize3D(); fit3D(); renderTower(); }
   if(t==='floor') renderFloor();
   if(t==='alarms') renderAlarms();
+  if(t==='tower') setTowerView(view.towerView);
   if(t==='fdd') renderFDD();
   if(t==='dash') renderDash();
   if(t==='ops') renderOps();
   renderRail();
 }
-function openFloor(fid){ view.floor=fid; setTab('floor'); }
+function openFloor(fid){ view.floor=fid; setTab('floor');
+  if (window.SCENE && SCENE.ready){ const n=sceneFloor(fid); if(n!=null) SCENE.bayToi(n); } }
 function openDev(d){ if(!d) return; view.sel=d;
   if (view.floor!==d.floor || view.tab!=='floor'){ view.floor=d.floor; setTab('floor'); }
   else renderFloor();
@@ -1089,6 +1091,69 @@ function renderFDD(){
   const b=$('#fdBadge'); if(b){ b.hidden=!st.n; b.textContent=st.n; }
 }
 
+// ---------- phối cảnh khu đất ----------
+// Toà trong cảnh có số tầng riêng, không trùng danh sách tầng của hệ BMS (có hầm, tum, mái),
+// nên phải quy đổi hai chiều. Hầm không thể hiện được trên khối nhà nên bỏ qua.
+function sceneFloor(fid){
+  const m = /^F(\d+)$/.exec(fid);
+  if (m) return +m[1];
+  const i = ['TUM','KTM','MAI'].indexOf(fid);
+  if (i>=0){ const f=BLD.floors.filter(x=>/^F\d+$/.test(x.id)).length; return f+1+i; }
+  return null;                                   // B1, B2
+}
+function floorFromScene(n){
+  const f = BLD.floors.find(x=>sceneFloor(x.id)===n);
+  return f ? f.id : null;
+}
+function mountScene(){
+  if (!window.SCENE || SCENE.frame) return;
+  SCENE.mount($('#scene'), {
+    onReady: ()=>{ const l=$('#sload'); if(l) l.hidden=true; syncScene(true); },
+    onPick: n=>{ const fid=floorFromScene(n); if(fid) openFloor(fid);
+      else toast('Tầng hầm không hiện trên phối cảnh, chọn ở thanh tầng bên phải'); },
+    onBao: ma=>{ const a=AL.get(ma); if(a){ setTab('alarms'); openDev(a.dev); } },
+  });
+}
+// Đẩy trạng thái toà nhà lên cảnh: màu tầng, cờ cảnh báo, đèn theo lịch.
+function syncScene(force){
+  if (!window.SCENE || !SCENE.ready || view.tab!=='tower' || view.towerView!=='khu') return;
+  if (force) SCENE.reset();
+  const nhom = {};
+  BLD.floors.forEach(f=>{
+    const n = sceneFloor(f.id); if (n==null) return;
+    const w = worstOf(floorDevs(f.id));
+    if (w==='ok') return;
+    (nhom[COL[w]] = nhom[COL[w]] || []).push(n);
+  });
+  SCENE.paint(Object.entries(nhom).map(([mau,tang])=>({mau, tang,
+    do_dam: mau===COL.alarm?0.5:0.38, nhay: mau===COL.alarm})));
+
+  // Chỉ cắm cờ cho việc khẩn và việc cần xử lý, nếu không cả toà nhà rợp cờ thì hết ý nghĩa.
+  // Mỗi tầng một cờ thôi: hai nhãn cùng độ cao sẽ đè lên nhau không đọc được.
+  const ds=[], datTang=new Set();
+  AL.list('all').filter(a=>a.prio<=2 && !a.ack).forEach(a=>{
+    const tang = sceneFloor(a.dev.floor);
+    if (tang==null || ds.length>=3) return;   // nhìn từ xa, quá ba nhãn là đè lên nhau
+    if (datTang.has(tang)) return;
+    datTang.add(tang);
+    ds.push({ma:a.key, tang, chu:`${floorOf(a.dev.floor).name}: ${a.msg}`.slice(0,46),
+      mau: a.prio===1?COL.alarm:COL.warn});
+  });
+  SCENE.baoDong(ds);
+  SCENE.den(inSchedule());
+}
+function setTowerView(v){
+  view.towerView = v;
+  $('#scene').hidden = v!=='khu';
+  $('#stage').hidden = v!=='khoi';
+  $('#hint3d').textContent = v==='khu'
+    ? 'Chạm vào một tầng trong phối cảnh để vào quản lý tầng'
+    : 'Chạm vào một sàn để vào quản lý tầng';
+  document.querySelectorAll('[data-tv]').forEach(b=>b.classList.toggle('on', b.dataset.tv===v));
+  if (v==='khu'){ mountScene(); syncScene(true); }
+  else { resize3D(); fit3D(); dirty=true; }
+}
+
 // ---------- bảng thống kê ----------
 function renderDash(){
   if (!window.DASH) return;
@@ -1137,7 +1202,7 @@ function histCtx(){
     acks:al.n-al.un, fdd:f?f.n:0, fddVnd:f?f.vnd:0, health:HLT.score(h), offPts:h.off.length,
     woOpen:w?w.open:0, woDone:w?w.done:0 };
 }
-function refresh(){ runFDD(); if(window.HLT) HLT.scan(devices, floorOf);
+function refresh(){ runFDD(); if(window.HLT) HLT.scan(devices, floorOf); syncScene();
   if(window.HIST) HIST.tick(histCtx);
   if(window.AUTH && AUTH.checkIdle()) window.__lockUI.show();
   paint3D(); renderHeader(); renderRail();
@@ -1164,6 +1229,7 @@ AL.onRaise = a => { if(window.HIST) HIST.noteAlarm(a); };
 AL.onEscalate = (a,lv)=>{ toast(`Leo thang cấp ${lv}: ${a.dev.tag} · ${a.msg} → ${AL.ESC_TO[lv]}`);
   logCmd(`Leo thang cấp ${lv} · ${a.dev.tag} · ${a.msg}`); };
 runModules(inSchedule()); HLT.scan(devices, floorOf);
+document.querySelectorAll('[data-tv]').forEach(b=>b.onclick=()=>setTowerView(b.dataset.tv));
 paint3D(); resize3D(); fit3D(); runFDD(); setTab('tower'); refresh();
 $('#loading').remove();
 setInterval(()=>{ if(document.hidden) return; tick(); refresh(); },1500);

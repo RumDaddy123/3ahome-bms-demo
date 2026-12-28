@@ -1,0 +1,112 @@
+<!doctype html>
+<!-- Trang xem trong gói nhúng: web/goi_nhung.py chép nó nằm cạnh canh.json, canh-thuc.js và vendor/. -->
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<!-- Website đặt ở máy chủ khác gói này thì ghi địa chỉ của nó vào content, ví dụ https://bms.cong-ty.vn -->
+<meta name="fp3d-nguon" content="">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phối cảnh 3D</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0f1218; font: 14px system-ui, sans-serif }
+  [hidden] { display: none !important }
+  #canh { position: fixed; inset: 0 }
+  #nut { position: fixed; left: 8px; bottom: 30px; right: 8px; display: flex; flex-wrap: wrap; gap: 6px }
+  button { border: 0; border-radius: 8px; padding: 8px 12px; background: rgba(15,18,24,.78); color: #fff; cursor: pointer }
+  button[aria-pressed="true"] { background: #2563eb }
+  #ghi { position: fixed; right: 8px; bottom: 6px; max-width: calc(100% - 16px); padding: 2px 6px;
+         border-radius: 4px; background: rgba(255,255,255,.82); color: #222; font-size: 11px }
+  #la-ban { position: fixed; top: 8px; right: 8px; width: clamp(48px, 10.5%, 68px); aspect-ratio: 1;
+            pointer-events: none }
+  #la-ban svg { display: block; width: 100%; height: 100% }
+  #gio-nang { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 8px;
+              background: rgba(15,18,24,.78); color: #fff; font-size: 12px }
+  #gio-nang output { min-width: 17ch }
+  #gio-nang input { width: clamp(90px, 30vw, 200px) }
+  #gio-nang button { padding: 4px 9px }
+  #nhac { position: fixed; inset: 0; display: grid; place-items: center; padding: 16px; text-align: center;
+          color: #fff; pointer-events: none }
+  /* Nhúng trong khung hẹp hoặc thấp (điện thoại): dồn nút về một hàng vuốt ngang,
+     nếu không thanh nút xuống năm dòng là che hết mô hình. */
+  @media (max-width: 620px), (max-height: 460px) {
+    #nut { flex-wrap: nowrap; overflow-x: auto; bottom: 24px; gap: 5px; scrollbar-width: none }
+    #nut::-webkit-scrollbar { display: none }
+    #nut button { flex: none; padding: 7px 10px; font-size: 12px }
+    #gio-nang { flex: none; padding: 3px 8px; font-size: 11px }
+    #gio-nang output { min-width: 0 }
+    #gio-nang input { width: 110px }
+    #ghi { left: 8px; font-size: 9.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+    #la-ban { width: 42px }
+  }
+</style>
+</head>
+<body>
+<div id="canh"></div>
+<div id="la-ban" hidden aria-hidden="true"></div>
+<div id="nhac">Đang tải mô hình 3D…</div>
+<div id="nut" hidden>
+  <button id="nho" aria-label="Thu nhỏ">−</button><button id="to" aria-label="Phóng to">+</button>
+  <button id="goc">Góc đầu</button><button id="quay" aria-pressed="false">Tự quay</button>
+  <button id="xe" aria-pressed="true">Xe chạy</button><button id="bien">Nhìn ra biển</button>
+  <button id="khu">Toàn cảnh khu</button><button id="bay" aria-pressed="false">Bay xem</button>
+  <button id="man">Toàn màn hình</button>
+  <span id="gio-nang" hidden><output></output>
+    <input type="range" min="0" max="1435" step="5" aria-label="Giờ trong ngày tại công trình">
+    <button type="button" aria-pressed="true">Giờ thực</button></span>
+</div>
+<div id="ghi">Phối cảnh minh hoạ, số đo ước lượng</div>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/"}}</script>
+<script type="module">
+import { CanhThuc } from "./canh-thuc.js";
+import { LaBan } from "./la-ban.js";
+import { GioNang } from "./mat-troi.js";
+import { CauNoi } from "./cau-noi.js";
+const $ = s => document.querySelector(s);
+try {
+  const tra = await fetch("./canh.json");
+  if (!tra.ok) throw new Error("không tải được canh.json (" + tra.status + ")");
+  const kq = await tra.json();
+  // Cảnh dựng từ bản đồ thì giấy phép buộc ghi nguồn.
+  if (kq.khu) $("#ghi").textContent =
+    "Đường, nhà, cầu, biển: © Những người đóng góp OpenStreetMap · " + $("#ghi").textContent;
+  const canh = new CanhThuc($("#canh"));
+  await canh.nap(kq);
+  if (kq.khu) {                               // chỉ cảnh đặt trên bản đồ mới biết hướng Bắc
+    const laBan = new LaBan($("#la-ban"));
+    const veLaBan = () => laBan.xoay(((kq.khu.huong_do + canh.huongNhin) % 360 + 360) % 360);
+    canh.dk.addEventListener("change", veLaBan);
+    veLaBan();
+    $("#la-ban").hidden = false;
+  }
+  // Cảnh đặt trên bản đồ: nắng, trời và đèn chạy theo giờ thật tại công trình.
+  const gio_nang = kq.khu && kq.noi
+    ? new GioNang($("#gio-nang"), { canh, noi: kq.noi, huong_do: kq.khu.huong_do }) : null;
+  // Cầu nối cho trang đang nhúng khung này (xem vi-du-bms.html).
+  if (window.parent !== window) new CauNoi(canh, kq.toa || [], {
+    gio_nang, nguon: $('meta[name="fp3d-nguon"]').content.split(/[\s,]+/) });
+  $("#nhac").hidden = true;
+  $("#nut").hidden = false;
+  $("#xe").hidden = !canh.coXe;
+  $("#bien").hidden = !kq.khu?.bien;
+  $("#khu").hidden = !kq.khu;
+  const bam = (id, lam) => { $(id).onclick = lam; };
+  bam("#nho", () => canh.thuPhong(1.25));
+  bam("#to", () => canh.thuPhong(0.8));
+  bam("#goc", () => canh.veGocDau());
+  bam("#quay", () => $("#quay").setAttribute("aria-pressed", String(!!canh.tuQuay())));
+  bam("#xe", () => $("#xe").setAttribute("aria-pressed", String(!!canh.batXe())));
+  bam("#bien", () => canh.nhinBien());
+  bam("#khu", () => canh.toanCanh());
+  bam("#bay", () => { $("#bay").blur(); canh.bayXem(); });
+  $("#canh").addEventListener("bay", e => {
+    $("#bay").setAttribute("aria-pressed", String(e.detail));
+    if (e.detail) $("#quay").setAttribute("aria-pressed", "false");
+  });
+  bam("#man", () => document.fullscreenElement
+    ? document.exitFullscreen() : document.documentElement.requestFullscreen());
+} catch (e) {
+  $("#nhac").textContent = "Không hiện được mô hình 3D: " + e.message;
+}
+</script>
+</body>
+</html>
