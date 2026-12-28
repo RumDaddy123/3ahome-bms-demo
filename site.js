@@ -14,13 +14,14 @@ const DEFAULT = {
   theme:    { accent:'#27C8D6', logoText:'3A', dark:true },
   locale:   { tz:'Asia/Ho_Chi_Minh', currency:'VND', kwhPrice:3200, workDays:26 },
   ops:      { schedOn:'07:00', schedOff:'18:00', sat:true, sun:false },
-  storage:  { mode:'local', api:'', cloud:'', push:'manual' },   // local | server ; cloud: đẩy lên internet
+  storage:  { mode:'local', api:'', cloud:'', push:'manual', points:'' },  // local | server ; cloud: đẩy lên internet ; points: file danh mục điểm bàn giao kèm
   auth:     { salt:'', users:[] },   // chỉ dùng khi chưa có máy chủ tại toà nhà (chế độ trình diễn)
 };
 
 let cfg = JSON.parse(JSON.stringify(DEFAULT));
-const KEY = 'bms.site', DKEY = 'bms.data';
+const KEY = 'bms.site', DKEY = 'bms.data', PKEY = 'bms.points';
 let apiOk = false;
+let points = null;          // danh mục điểm của công trình, nếu đã nạp
 
 const merge = (a,b)=>{ Object.keys(b||{}).forEach(k=>{
   if (b[k] && typeof b[k]==='object' && !Array.isArray(b[k])) merge(a[k]=a[k]||{}, b[k]);
@@ -35,6 +36,7 @@ async function load(){
           if (r.ok){ merge(cfg, await r.json()); apiOk=true; } } catch(e){}
   }
   try { const l = localStorage.getItem(KEY); if (l) merge(cfg, JSON.parse(l)); } catch(e){}
+  await loadPoints();
   apply(); return cfg;
 }
 
@@ -51,6 +53,36 @@ function apply(){
   if (t.accent) document.documentElement.style.setProperty('--accent', t.accent);
   const mt=document.querySelector('meta[name="theme-color"]'); if(mt&&!t.dark) mt.setAttribute('content','#FFFFFF');
 }
+
+// Danh mục điểm: ưu tiên máy chủ của toà nhà, sau đó bản lưu trên máy này,
+// cuối cùng là file points.csv đặt cạnh phần mềm khi bàn giao công trình.
+async function loadPoints(){
+  if (!window.TAGS) return null;
+  let text = null;
+  if (cfg.storage.api){
+    try { const r = await fetch(cfg.storage.api.replace(/\/$/,'')+'/points', {cache:'no-store'});
+          if (r.ok){ const t = await r.text(); if (t.trim()) text = t; } } catch(e){}
+  }
+  if (!text){ try { text = localStorage.getItem(PKEY) || null; } catch(e){} }
+  // file danh mục bàn giao kèm công trình, chỉ tìm khi site.json có khai báo
+  if (!text && cfg.storage.points){
+    try { const r = await fetch(cfg.storage.points, {cache:'no-store'});
+      if (r.ok){ const t = await r.text(); if (t.trim() && /tag/i.test(t.split('\n')[0])) text = t; } } catch(e){} }
+  if (!text) return null;
+  try { points = TAGS.parse(text).rows; } catch(e){ points = null; }
+  return points;
+}
+function savePoints(text){
+  try { localStorage.setItem(PKEY, text); } catch(e){}
+  points = TAGS.parse(text).rows;
+  if (cfg.storage.api){
+    fetch(cfg.storage.api.replace(/\/$/,'')+'/points', {method:'POST',
+      headers:{'Content-Type':'text/csv'}, body:text}).catch(()=>{});
+  }
+  write('points.load', {n:points.length});
+  return points;
+}
+function clearPoints(){ try{ localStorage.removeItem(PKEY); }catch(e){} points=null; }
 
 function save(patch){
   merge(cfg, patch||{});
@@ -94,5 +126,6 @@ function exportJSON(){
 function clearData(){ try{ localStorage.removeItem(DKEY); }catch(e){} queue.length=0; }
 
 return { load, save, reset, apply, write, stats, exportJSON, clearData, DEFAULT,
+  loadPoints, savePoints, clearPoints, get points(){ return points; },
   get cfg(){ return cfg; }, get kwhPrice(){ return cfg.locale.kwhPrice; } };
 })();

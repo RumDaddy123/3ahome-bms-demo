@@ -41,6 +41,9 @@ def db():
     # lịch sử dài hạn: mỗi ngày một dòng, phần mềm tự chốt sổ mỗi giờ
     c.execute("""CREATE TABLE IF NOT EXISTS history(
         d TEXT PRIMARY KEY, payload TEXT NOT NULL, at TEXT NOT NULL)""")
+    # danh mục điểm của công trình: nguồn sự thật cho cây thiết bị và cho lớp driver
+    c.execute("""CREATE TABLE IF NOT EXISTS points(
+        id INTEGER PRIMARY KEY CHECK (id = 1), csv TEXT NOT NULL, at TEXT NOT NULL)""")
     return c
 
 
@@ -137,6 +140,11 @@ class H(BaseHTTPRequestHandler):
             rows = c.execute("SELECT payload FROM history ORDER BY d DESC LIMIT ?", (n,)).fetchall()
             c.close()
             return self.send(200, [json.loads(v[0]) for v in reversed(rows)])
+        if p == "/api/points":
+            c = db()
+            r = c.execute("SELECT csv FROM points WHERE id=1").fetchone()
+            c.close()
+            return self.send(200, (r[0] if r else "").encode(), "text/csv; charset=utf-8")
         if p == "/api/users":
             c = db()
             me = who(c, self.headers.get("X-Token"))
@@ -159,6 +167,17 @@ class H(BaseHTTPRequestHandler):
     # ---- ghi ----
     def do_POST(self):
         p = urlparse(self.path).path
+        if p == "/api/points":
+            n = int(self.headers.get("Content-Length") or 0)
+            csv = self.rfile.read(n).decode("utf-8", "replace")
+            if not csv.strip():
+                return self.send(400, {"error": "danh mục điểm rỗng"})
+            c = db()
+            c.execute("INSERT INTO points(id,csv,at) VALUES(1,?,?) "
+                      "ON CONFLICT(id) DO UPDATE SET csv=excluded.csv, at=excluded.at",
+                      (csv, time.strftime("%FT%T")))
+            c.commit(); c.close()
+            return self.send(200, {"ok": True, "lines": csv.count("\n")})
         try:
             data = self.body()
         except Exception:
@@ -239,6 +258,39 @@ class H(BaseHTTPRequestHandler):
               ".png": "image/png", ".svg": "image/svg+xml"}.get(os.path.splitext(f)[1], "application/octet-stream")
         with open(f, "rb") as fh:
             self.send(200, fh.read(), ct)
+
+
+# ---------------------------------------------------------------------------
+# LỚP DRIVER
+# Danh mục điểm cho biết mỗi thiết bị nằm ở giao thức nào, địa chỉ nào. Lớp dưới đây
+# là chỗ đấu driver thật vào. Hiện mới có driver mô phỏng; phần mềm vẫn chạy đủ
+# mọi tính năng trên đó, nên có thể demo và nghiệm thu giao diện trước khi đấu dây.
+#
+# Thêm driver thật: cài thư viện tương ứng (BAC0 cho BACnet, pymodbus cho Modbus),
+# viết một lớp có read(addr) và write(addr, value), rồi khai vào DRIVERS.
+# ---------------------------------------------------------------------------
+class SimDriver:
+    """Driver mô phỏng: không nối thiết bị nào, dùng cho demo và chạy thử giao diện."""
+    name = "sim"
+
+    def read(self, addr):
+        return None
+
+    def write(self, addr, value):
+        return False
+
+
+DRIVERS = {
+    "sim": SimDriver(),
+    # "BACnet MSTP": BACnetDriver(port="/dev/ttyUSB0", baud=38400),
+    # "BACnet IP":   BACnetDriver(ip="0.0.0.0/24"),
+    # "Modbus RTU":  ModbusDriver(port="/dev/ttyUSB1", baud=9600),
+    # "Modbus TCP":  ModbusDriver(host="192.168.1.60", port=502),
+}
+
+
+def driver_for(proto):
+    return DRIVERS.get(proto, DRIVERS["sim"])
 
 
 if __name__ == "__main__":

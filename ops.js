@@ -43,6 +43,19 @@ const mk=o=>{o.id='d'+(uid++); o.hist=[]; o.status='ok'; devices.push(o); return
 const floorOf=id=>BLD.floors.find(f=>f.id===id);
 // trục đứng: 2 trục BACnet MSTP (trục A: hầm→tầng 12, trục B: tầng 13→mái) + trục IP về server
 BLD.floors.forEach((f,i)=>{ f.idx=i; f.trunk = i<=13 ? 'A' : 'B'; f.rooms = planRooms(f.kind); });
+// Danh mục thiết bị: ưu tiên danh mục điểm của công trình nếu đã nạp,
+// không có thì dựng theo mẫu mặc định để bản mẫu vẫn chạy được.
+let PT_SOURCE = 'mặc định';
+(function buildInventory(){
+  const pts = window.SITE && window.TAGS && SITE.points;
+  if (pts && pts.length){
+    const v = TAGS.validate(pts, BLD);
+    if (v.ok){ TAGS.toDevices(pts, BLD).forEach(mk); PT_SOURCE='danh mục điểm của công trình'; return; }
+    console.warn('Danh mục điểm còn lỗi, tạm dùng danh mục mặc định:', v.errors.slice(0,3));
+  }
+  genDevices();
+})();
+function genDevices(){
 BLD.floors.forEach(f=>{
   f.rooms.forEach((r,ri)=>{
     if (['office','meeting','retail','lobby','pantry','bms'].includes(r.kind)){
@@ -65,6 +78,7 @@ BLD.floors.forEach(f=>{
     mk({t:kind,floor:f.id,room:ri,tag,fromDwg:true,st});
   });
 });
+}
 (()=>{ const f=t=>devices.filter(d=>d.t===t);
   const cv=f('CV'); if(cv[11]){cv[11].fault='Van kẹt 100%'; cv[11].st.open=100;}
   const fc=f('FCU'); if(fc[6]){fc[6].fault='Chênh áp lọc gió cao'; fc[6].st.filter=96;}
@@ -739,6 +753,51 @@ function bindOcc(B){ const t=B.querySelector('#occTog'); if(t) t.onclick=()=>{
   if(!OCC.enabled) devices.forEach(d=>{ if(d.setback) d.setback=0; });
   renderOps(); toast(OCC.enabled?'Đã bật':'Đã tắt, trả mọi phòng về cài đặt gốc'); }; }
 
+// ---------- Vận hành › Danh mục điểm ----------
+function bindPoints(B){
+  const ex=B.querySelector('#ptExport'); if(!ex) return;
+  ex.onclick=()=>{ const csv=TAGS.toCSV(devices, floorOf);
+    const b=new Blob([csv],{type:'text/csv;charset=utf-8'}), u=URL.createObjectURL(b), a=document.createElement('a');
+    a.href=u; a.download=(SITE.cfg.building.code||'bms')+'-points.csv'; a.click(); URL.revokeObjectURL(u);
+    toast('Đã xuất danh mục điểm, dùng file này làm mẫu cho công trình sau'); };
+  const pick=B.querySelector('#ptPick'), file=B.querySelector('#ptFile');
+  pick.onclick=()=>{ if(!AUTH.can('tech')){ toast('Cần vai trò Kỹ thuật để nạp danh mục điểm'); return; } file.click(); };
+  file.onchange=e=>{ const f=e.target.files[0]; if(!f) return;
+    const r=new FileReader(); r.onload=()=>showCheck(B, String(r.result)); r.readAsText(f,'utf-8'); };
+  const cl=B.querySelector('#ptClear'); if(cl) cl.onclick=()=>{
+    if(!AUTH.can('tech')){ toast('Cần vai trò Kỹ thuật'); return; }
+    SITE.clearPoints(); logCmd('Gỡ danh mục điểm, về danh mục mặc định'); location.reload(); };
+}
+// Kiểm tra trước khi áp: bắt lỗi lúc còn sửa được file, không phải lúc đã đấu dây xong.
+function showCheck(B, text){
+  let v, rows;
+  try { rows = TAGS.parse(text).rows; v = TAGS.validate(rows, BLD); }
+  catch(e){ B.querySelector('#ptOut').innerHTML = `<div class="escbar">Không đọc được file: ${e.message}</div>`; return; }
+  const s=v.stats;
+  const list=(arr,cls,lb)=>arr.length?`<div class="ptgrp"><b class="${cls}">${lb} (${arr.length})</b>
+    ${arr.slice(0,8).map(x=>`<div class="ptline">${x}</div>`).join('')}
+    ${arr.length>8?`<div class="ptline muted">…còn ${arr.length-8} dòng nữa</div>`:''}</div>`:'';
+  B.querySelector('#ptOut').innerHTML = `
+    <div class="ptbox">
+      <div class="bigrow"><div><b>${s.n}</b><span>thiết bị trong file</span></div>
+        <div><b>${TAGS.pointCount(rows)}</b><span>điểm dữ liệu</span></div>
+        <div><b>${s.floors.length}</b><span>tầng</span></div></div>
+      <div class="row2"><span>Theo loại</span><b class="mono">${Object.entries(s.byKind).map(([k,n])=>k+' '+n).join(' · ')}</b></div>
+      <div class="row2"><span>Theo giao thức</span><b class="mono">${Object.entries(s.byProto).map(([k,n])=>k+' '+n).join(' · ')}</b></div>
+      ${list(v.errors,'calarm','Lỗi phải sửa trước khi áp')}
+      ${list(v.warnings,'cwarn','Cảnh báo, vẫn áp được')}
+      ${v.ok?'<div class="escbar note">File hợp lệ. Áp vào sẽ tải lại phần mềm và dựng cây thiết bị theo danh mục này.</div>'
+            :'<div class="escbar">Còn lỗi phải sửa trong file rồi nạp lại.</div>'}
+      <div class="alacts">${v.ok?'<button class="mini on" id="ptApply">Áp dụng danh mục</button>':''}
+        <button class="mini" id="ptCancel">Bỏ</button></div>
+    </div>`;
+  const ap=B.querySelector('#ptApply');
+  if(ap) ap.onclick=()=>{ SITE.savePoints(text);
+    logCmd(`Nạp danh mục điểm · ${s.n} thiết bị · ${s.floors.length} tầng`);
+    toast('Đã áp dụng, đang tải lại…'); setTimeout(()=>location.reload(), 700); };
+  B.querySelector('#ptCancel').onclick=()=>{ B.querySelector('#ptOut').innerHTML=''; };
+}
+
 // ---------- Vận hành › Người dùng ----------
 let newRole='admin';
 function bindUsers(B){
@@ -844,6 +903,26 @@ function opSet(){
     <p class="muted">Cơ sở dữ liệu nằm ở toà nhà. Hệ thống chỉ đẩy ra internet khi chủ đầu tư bật và chỉ tới địa chỉ do chủ đầu tư chỉ định. Không có đường nào tự gửi dữ liệu về máy chủ của đơn vị lắp đặt. Mất mạng thì phần mềm vẫn chạy và vẫn ghi đủ, nối lại mạng mới đồng bộ.</p>
     <p class="muted">Đơn vị lắp đặt: ${c.vendor.name}${c.vendor.support?' · hỗ trợ '+c.vendor.support:''}</p></div>`; })()}
 
+  ${(()=>{ if(!window.TAGS) return '';
+    const byKind={}, byProto={};
+    devices.forEach(d=>{ byKind[d.t]=(byKind[d.t]||0)+1;
+      const p=d.proto||(['PANEL','CTRL'].includes(d.t)?'Modbus RTU':'BACnet MSTP'); byProto[p]=(byProto[p]||0)+1; });
+    const npt = devices.reduce((n,d)=>n+((TAGS.KINDS[d.t]||{points:[]}).points.length),0);
+    return `<div class="card"><div class="ch">Danh mục điểm của công trình</div>
+    <p class="muted">Toà nhà thứ hai lắp vào bằng cách nạp file danh mục điểm, không sửa mã nguồn. File ghi mã thiết bị, loại, tầng, phòng, trục, giao thức và địa chỉ truyền thông — đúng thứ kỹ sư chạy thử vẫn phải lập.</p>
+    <div class="bigrow"><div><b>${devices.length}</b><span>thiết bị</span></div>
+      <div><b>${npt}</b><span>điểm dữ liệu</span></div>
+      <div><b>${Object.keys(byKind).length}</b><span>loại thiết bị</span></div></div>
+    <div class="row2"><span>Nguồn danh mục</span><b class="mono">${PT_SOURCE}</b></div>
+    ${Object.entries(byProto).sort((a,b)=>b[1]-a[1]).map(([p,n])=>`<div class="row2"><span>${p}</span><b class="mono">${n} thiết bị</b></div>`).join('')}
+    <div class="alacts">
+      <button class="mini" id="ptExport">Xuất danh mục (CSV)</button>
+      <input type="file" id="ptFile" accept=".csv,text/csv" hidden>
+      <button class="mini on" id="ptPick">Nạp danh mục</button>
+      ${SITE.points?`<button class="mini" id="ptClear">Về danh mục mặc định</button>`:''}
+    </div>
+    <div id="ptOut"></div></div>`; })()}
+
   <div class="card"><div class="ch">Tài khoản đang trực</div>
     <div class="row2"><span>Người dùng</span><b>${ME().name}</b></div>
     <div class="row2"><span>Tên đăng nhập</span><b class="mono">${ME().u}</b></div>
@@ -913,6 +992,7 @@ function bindSet(B){
       a.href=u; a.download=(SITE.cfg.building.code||'bms')+'-data.json'; a.click(); URL.revokeObjectURL(u);
       toast('Đã xuất file dữ liệu của toà nhà'); };
   }
+  bindPoints(B);
   const lk=B.querySelector('#acLock'); if(lk) lk.onclick=()=>{ AUTH.lock(); window.__lockUI.show(); };
   const ou=B.querySelector('#acOut'); if(ou) ou.onclick=()=>{ AUTH.logout(); location.reload(); };
   if (B.querySelector('#usrList')) bindUsers(B);

@@ -51,6 +51,42 @@ dữ liệu ra JSON bất cứ lúc nào ở mục Cài đặt.
 
 Khi chưa cấu hình máy chủ, phần mềm lưu tạm trong trình duyệt để chạy thử.
 
+## Danh mục điểm — cách lắp cho toà nhà thứ hai
+
+Cây thiết bị không nằm trong mã nguồn mà nằm trong một file danh mục điểm, đúng thứ kỹ sư
+chạy thử vẫn phải lập khi nghiệm thu:
+
+```csv
+tag,kind,floor,room,trunk,proto,addr,note
+F02-01-FCU,FCU,F2,0,A,BACnet MSTP,A:30/FCU:01,Phòng A (nam)
+F02-01-TS,TS,F2,0,A,BACnet MSTP,A:30/TS:01,Phòng A (nam)
+F02-01-CV,CV,F2,0,A,BACnet MSTP,A:30/CV:01,Phòng A (nam)
+```
+
+Ở **Vận hành › Cài đặt › Danh mục điểm** (cần vai trò Kỹ thuật):
+
+- **Xuất danh mục** — lấy danh mục của toà nhà đang chạy làm mẫu cho công trình sau.
+- **Nạp danh mục** — kiểm tra trước khi áp, rồi dựng lại toàn bộ cây thiết bị từ file.
+
+Phần kiểm tra bắt các lỗi hay gặp lúc gõ tay, khi còn sửa được file chứ không phải lúc
+đã đấu dây xong: mã thiết bị trùng, **địa chỉ truyền thông trùng**, tầng không có trong
+toà nhà, loại thiết bị ngoài thư viện, thiếu địa chỉ, số phòng ngoài mặt bằng, tầng có
+điểm nhưng không khai báo bộ điều khiển.
+
+`tags.js` giữ thư viện loại thiết bị: tên tiếng Việt, nhãn ngữ nghĩa theo hướng
+Project Haystack (`equip`, `hvac`, `fcu`, `fireSafety`…), các điểm dữ liệu kèm đơn vị và
+trạng thái khởi tạo. Thêm một loại thiết bị mới chỉ cần thêm một mục ở đây.
+
+Danh mục được lưu trên máy chủ của toà nhà (`POST /api/points`), hoặc trên máy này khi
+chưa có máy chủ, hoặc lấy từ file bàn giao kèm nếu `site.json` khai báo `storage.points`.
+
+### Lớp driver
+
+Danh mục điểm cho biết mỗi thiết bị nằm ở giao thức nào, địa chỉ nào. `server.py` có sẵn
+chỗ đấu driver thật vào (`DRIVERS`), hiện mới có driver mô phỏng — nhờ đó demo và nghiệm
+thu giao diện chạy được trước khi đấu dây. Thêm driver thật: cài `BAC0` cho BACnet hoặc
+`pymodbus` cho Modbus, viết một lớp có `read(addr)` và `write(addr, value)`, khai vào `DRIVERS`.
+
 ## Đăng nhập và phân quyền
 
 Có máy chủ tại toà nhà thì xác thực là thật: mật khẩu băm PBKDF2-SHA256 200.000 vòng kèm muối
@@ -119,6 +155,7 @@ khi không có internet.
 | File | Việc |
 |---|---|
 | `site.js` | cấu hình từng toà nhà, lưu trữ tại chỗ |
+| `tags.js` | thư viện loại thiết bị, nhãn ngữ nghĩa, đọc/kiểm tra danh mục điểm |
 | `auth.js` | đăng nhập, phân quyền, khoá màn hình |
 | `history.js` | chốt sổ và đọc lại lịch sử dài hạn |
 | `stats.js` | phân rã phụ tải, dự báo, dự phóng hoá đơn, bản đồ nhiệt, rủi ro hỏng hóc |
