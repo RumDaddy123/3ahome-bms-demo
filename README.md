@@ -76,6 +76,11 @@ không thể hiện được trên khối nhà nên không tô màu, nhưng vẫ
 Phần đo khung hình chuyển sang đo **3D từng tầng** — phối cảnh khu chạy trong khung riêng nên
 không đo từ phần mềm được, phải dùng công cụ của trình duyệt.
 
+Thanh điều khiển của cảnh rút còn bốn thứ: phóng to, thu nhỏ, toàn cảnh, toàn màn hình,
+cộng đồng hồ giờ thực tại công trình. Xe chạy, bay xem và tự quay đã bỏ — ngoài việc gây
+rối mắt, xe chạy còn ghìm bộ vẽ ở độ nét thấp hơn suốt thời gian chạy; cảnh đứng yên thì
+vẽ ở tỉ lệ điểm ảnh cao nhất, nhìn nét hơn hẳn. Đổi lại mặt nước cũng đứng yên theo.
+
 Gói cảnh nặng khoảng 9 MB (mô hình GLB nhúng trong `canh.json`), nên lần mở đầu mất vài giây.
 Đường, nhà và cầu lấy từ OpenStreetMap, giấy phép buộc ghi nguồn — dòng ghi nguồn ở góc dưới
 cảnh phải giữ nguyên.
