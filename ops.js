@@ -8,7 +8,7 @@ const HEX={ok:0x2BD37A, warn:0xF5B23C, alarm:0xFF5A5A, off:0x5A6678};
 const ST_VN={ok:'Bình thường', warn:'Cảnh báo', alarm:'Sự cố', off:'Mất kết nối'};
 const worstOf = ds => ds.reduce((m,d)=>d.status==='alarm'?'alarm':((d.status==='warn'||d.status==='off')&&m!=='alarm'?(d.status==='off'?'off':'warn'):m),'ok');
 
-const view={tab:'tower', towerView:'khu', floor:'F10', sub:'plan', sel:null, alFilter:'all', ackFor:null,
+const view={tab:'tower', floor:'F10', sub:'plan', sel:null, alFilter:'all', ackFor:null,
   shelveFor:null, opSub:'health', wkFilter:'open', wkFor:null, fddCat:'all'};
 const OPS = { connected:true, lastTick:Date.now(), kwh:0,
   sched:{on:'07:00', off:'18:00', mode:'auto', sat:true, sun:false},
@@ -155,81 +155,6 @@ function runModules(open){
 devices.forEach(d=>{ d.status=statusOf(d); });
 const PANEL_N = Math.max(1, devices.filter(d=>d.t==='PANEL').length);
 const floorDevs = id => devices.filter(d=>d.floor===id);
-
-// ---------- 3D: chỉ dùng cho tổng quan toà nhà ----------
-const stage=$('#stage');
-const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.75));
-renderer.outputEncoding=THREE.sRGBEncoding; renderer.setClearColor(0x000000,0);
-stage.insertBefore(renderer.domElement, stage.firstChild);
-const scene=new THREE.Scene();
-const camera=new THREE.PerspectiveCamera(36,1,.5,1200);
-const orbit={th:.7,ph:1.14,dist:200,tgt:new THREE.Vector3()};
-scene.add(new THREE.HemisphereLight(0xA9BCD8,0x0B0F16,1.05));
-const kl=new THREE.DirectionalLight(0xffffff,.5); kl.position.set(70,140,60); scene.add(kl);
-const H=BLD.H, N=BLD.floors.length, TH=N*H;
-const slabGeo=new THREE.BoxGeometry(BLD.W+.6,BLD.slab,BLD.D+.6);
-const slabMat=new THREE.MeshStandardMaterial({color:0x33415A,roughness:.95});
-const slabs=new THREE.InstancedMesh(slabGeo,slabMat,N); slabs.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-const _m=new THREE.Matrix4(),_p=new THREE.Vector3(),_q=new THREE.Quaternion(),_s=new THREE.Vector3(1,1,1),_c=new THREE.Color();
-BLD.floors.forEach((f,i)=>{ _p.set(0,i*H,0); _m.compose(_p,_q,_s); slabs.setMatrixAt(i,_m); });
-slabs.instanceMatrix.needsUpdate=true; scene.add(slabs);
-const core=new THREE.Mesh(new THREE.BoxGeometry(14,TH,10),new THREE.MeshStandardMaterial({color:0x8C98AE,roughness:.9}));
-core.position.y=TH/2; scene.add(core);
-const glass=new THREE.Mesh(new THREE.BoxGeometry(BLD.W,TH-.4,BLD.D),new THREE.MeshStandardMaterial({color:0x6FA6C9,transparent:true,opacity:.13,roughness:.1,metalness:.5,side:THREE.DoubleSide,depthWrite:false}));
-glass.position.y=TH/2; scene.add(glass);
-const grid=new THREE.GridHelper(260,30,0x1C2634,0x161E2A); grid.position.y=-.5; scene.add(grid);
-// cột cảnh báo nổi bên cạnh toà nhà
-const markGeo=new THREE.SphereGeometry(1.25,12,10);
-const marks=new THREE.InstancedMesh(markGeo,new THREE.MeshBasicMaterial({color:0xffffff}),N);
-marks.count=0; scene.add(marks);
-let dirty=true;
-function paint3D(){
-  let m=0;
-  BLD.floors.forEach((f,i)=>{
-    const w=worstOf(floorDevs(f.id));
-    _c.set(w==='ok'?'#33415A':COL[w]); slabs.setColorAt(i,_c);
-    if (w!=='ok'){ _p.set(BLD.W/2+3.2, i*H+1.2, 0); _m.compose(_p,_q,_s); marks.setMatrixAt(m,_m); marks.setColorAt(m,_c); m++; }
-  });
-  marks.count=m; slabs.instanceColor.needsUpdate=true;
-  if (marks.instanceColor) marks.instanceColor.needsUpdate=true;
-  marks.instanceMatrix.needsUpdate=true; dirty=true;
-}
-function updateCam(){ const {th,ph,dist,tgt}=orbit;
-  camera.position.set(tgt.x+dist*Math.sin(ph)*Math.sin(th),tgt.y+dist*Math.cos(ph),tgt.z+dist*Math.sin(ph)*Math.cos(th)); camera.lookAt(tgt); }
-function fit3D(){ const asp=Math.max(.35,(stage.clientWidth||1)/(stage.clientHeight||1));
-  const R=Math.sqrt((BLD.W/2)**2+(BLD.D/2)**2+(TH/2)**2);
-  orbit.dist=clamp(R/Math.sin(camera.fov*Math.PI/360)*(asp<1?1.12:.98),40,900); orbit.tgt.set(0,TH/2,0); dirty=true; }
-function resize3D(){ const w=stage.clientWidth,h=stage.clientHeight; if(!w||!h) return;
-  renderer.setSize(w,h,false); camera.aspect=w/h; camera.updateProjectionMatrix(); dirty=true; }
-new ResizeObserver(()=>{resize3D(); fit3D();}).observe(stage);
-const ptrs=new Map(); let drag=null,moved=0,pinch=null; const el=renderer.domElement; el.style.cursor='grab';
-el.addEventListener('pointerdown',e=>{ el.setPointerCapture(e.pointerId); ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(ptrs.size===1){drag={x:e.clientX,y:e.clientY,th:orbit.th,ph:orbit.ph}; moved=0;}
-  else if(ptrs.size===2){const [a,b]=[...ptrs.values()]; pinch={d:Math.hypot(a.x-b.x,a.y-b.y),dist:orbit.dist}; drag=null;} });
-el.addEventListener('pointermove',e=>{ if(!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
-  if(pinch&&ptrs.size===2){const [a,b]=[...ptrs.values()]; const d=Math.hypot(a.x-b.x,a.y-b.y); orbit.dist=clamp(pinch.dist*pinch.d/Math.max(d,1),25,900); dirty=true; return;}
-  if(!drag) return; const dx=e.clientX-drag.x,dy=e.clientY-drag.y; moved=Math.max(moved,Math.abs(dx)+Math.abs(dy));
-  orbit.th=drag.th-dx*.006; orbit.ph=clamp(drag.ph-dy*.005,.15,1.5); dirty=true; });
-function endP(e){ ptrs.delete(e.pointerId); if(ptrs.size<2) pinch=null; if(drag&&moved<7) pick3D(e); drag=null; }
-el.addEventListener('pointerup',endP); el.addEventListener('pointercancel',endP);
-el.addEventListener('wheel',e=>{e.preventDefault(); orbit.dist=clamp(orbit.dist*(1+Math.sign(e.deltaY)*.09),25,900); dirty=true;},{passive:false});
-const ray=new THREE.Raycaster(), ndc=new THREE.Vector2();
-function pick3D(e){ const r=el.getBoundingClientRect(); ndc.set(((e.clientX-r.left)/r.width)*2-1,-((e.clientY-r.top)/r.height)*2+1);
-  ray.setFromCamera(ndc,camera); const hit=ray.intersectObject(slabs,false)[0];
-  if(hit) openFloor(BLD.floors[hit.instanceId].id); }
-let visible=true; new IntersectionObserver(en=>{visible=en[0].isIntersecting; if(visible) dirty=true;}).observe(stage);
-let last=performance.now(),fAcc=0,fCnt=0,drawn=0,samples=[],bench={on:false};
-(function loop(now){ requestAnimationFrame(loop); now=now||performance.now(); const dt=now-last; last=now;
-  if(bench.on){ orbit.th+=dt*.00028; dirty=true; samples.push(dt); }
-  fAcc+=dt; fCnt++;
-  if(fAcc>=600){ const fe=$('#fps'), info=renderer.info.render;
-    if(document.hidden||view.tab!=='tower') fe.textContent='';
-    else if(drawn<2) fe.innerHTML=`Nghỉ · ${info.calls} lệnh vẽ`;
-    else { const f=Math.round(1000*fCnt/fAcc); fe.innerHTML=`FPS <b>${f}</b> · ${(info.triangles/1000).toFixed(0)}k tam giác · ${info.calls} lệnh vẽ`; }
-    fAcc=0;fCnt=0;drawn=0; }
-  if(!visible||!dirty||view.tab!=='tower') return; dirty=false; drawn++; updateCam(); renderer.render(scene,camera);
-})();
 
 // ---------- trạng thái giao diện ----------
 const toast=t=>{const e=$('#toast'); e.textContent=t; e.classList.add('show'); clearTimeout(e._h); e._h=setTimeout(()=>e.classList.remove('show'),2200);};
@@ -493,12 +418,11 @@ function setTab(t){ view.tab=t;
   ['tower','floor','alarms','fdd','dash','ops'].forEach(k=>{ const p=$('#pane-'+k); if(p) p.hidden = k!==t; });
   document.querySelectorAll('.tabbar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));
   const rail=$('#floors'); rail.hidden = t!=='floor' && t!=='tower';
-  const host = t==='tower' ? $('#stage') : $('#pane-floor');
+  const host = t==='tower' ? $('#scene') : $('#pane-floor');
   if (!rail.hidden && rail.parentElement!==host) host.appendChild(rail);
-  if(t==='tower'){ dirty=true; resize3D(); fit3D(); renderTower(); }
+  if(t==='tower'){ mountScene(); syncScene(true); renderTower(); }
   if(t==='floor') renderFloor();
   if(t==='alarms') renderAlarms();
-  if(t==='tower') setTowerView(view.towerView);
   if(t==='fdd') renderFDD();
   if(t==='dash') renderDash();
   if(t==='ops') renderOps();
@@ -1006,35 +930,39 @@ function bindSet(B){
   const of_=B.querySelector('#opOffline'); if(of_) of_.onclick=()=>{ OPS.connected=!OPS.connected; renderOps(); renderHeader(); toast(OPS.connected?'Đã kết nối lại':'Đang mô phỏng mất kết nối, dữ liệu đứng yên'); };
   const pf=B.querySelector('#opPerf'); if(pf) pf.onclick=runBench;
 }
+// Phối cảnh khu chạy trong iframe riêng nên không đo khung hình từ đây được.
+// Phần 3D còn thuộc phần mềm là 3D từng tầng, đo chính nó mới có nghĩa.
+let bench={on:false}, samples=[];
 function renderPerf(){
-  const info=renderer.info.render;
-  $('#pfBody').innerHTML=`<div class="bench"><p class="muted">Đo khung hình của màn 3D tổng quan. Chạy 12 giây, đừng chạm màn hình.</p>
+  const i = window.F3 && F3.isBuilt() ? F3.info() : null;
+  $('#pfBody').innerHTML=`<div class="bench"><p class="muted">Đo khung hình của màn 3D tầng. Mở một tầng và chuyển sang 3D tầng trước khi đo. Chạy 12 giây, đừng chạm màn hình.</p>
     <button class="btn primary full" id="benchRun">Bắt đầu đo 12 giây</button><div class="bar" id="benchBar" hidden><i style="width:0%"></i></div>
     <table><tbody><tr><td>Màn hình</td><td>${innerWidth}×${innerHeight} @${(devicePixelRatio||1).toFixed(1)}x</td></tr>
-    <tr><td>Tỉ lệ render</td><td>${renderer.getPixelRatio().toFixed(2)}x</td></tr>
-    <tr><td>Tam giác · lệnh vẽ</td><td>${(info.triangles/1000).toFixed(0)}k · ${info.calls}</td></tr>
     <tr><td>Điểm BMS</td><td>${devices.length}</td></tr>
     <tr><td>Mặt bằng 2D</td><td>SVG, không dùng GPU</td></tr>
-    <tr><td>3D tầng</td><td>${window.F3&&F3.isBuilt()?F3.info().calls+' lệnh vẽ':'chưa mở'}</td></tr></tbody></table><div id="benchOut"></div></div>`;
+    <tr><td>Phối cảnh khu</td><td>khung riêng, đo bằng công cụ của trình duyệt</td></tr>
+    <tr><td>3D tầng</td><td>${i? i.calls+' lệnh vẽ · '+(i.triangles/1000).toFixed(0)+'k tam giác' : 'chưa mở tầng nào'}</td></tr></tbody></table><div id="benchOut"></div></div>`;
   $('#benchRun').onclick=runBench;
 }
 function runBench(){
-  if(bench.on) return; if(document.hidden){ toast('Mở app ở chế độ hiển thị rồi đo'); return; }
-  setTab('tower');
-  samples=[]; bench.on=true; const bar=$('#benchBar'); if(bar){bar.hidden=false;}
-  const t0=performance.now(), dur=12000;
+  if(bench.on) return;
+  if(document.hidden){ toast('Mở app ở chế độ hiển thị rồi đo'); return; }
+  if(!(window.F3 && F3.isBuilt())){ toast('Mở một tầng và chuyển sang 3D tầng trước khi đo'); return; }
+  view.sub='3d'; setTab('floor');
+  samples=[]; bench.on=true; let last=performance.now();
+  const bar=$('#benchBar'); if(bar) bar.hidden=false;
+  const tick=now=>{ if(!bench.on) return; samples.push(now-last); last=now; requestAnimationFrame(tick); };
+  requestAnimationFrame(t=>{ last=t; requestAnimationFrame(tick); });
   setTimeout(()=>{ bench.on=false; setTab('ops');
     const s=samples.filter(x=>x>0&&x<500).sort((a,b)=>a-b); if(!s.length) return;
     const avg=s.reduce((a,b)=>a+b,0)/s.length, p95=s[Math.floor(s.length*.95)], p99=s[Math.floor(s.length*.99)];
-    const fps=1000/avg, info=renderer.info.render;
+    const fps=1000/avg;
     const v=fps>=55?['Rất mượt','var(--ok)']:fps>=40?['Mượt','var(--ok)']:fps>=28?['Chấp nhận được','var(--warn)']:['Cần tối ưu','var(--alarm)'];
     $('#benchOut').innerHTML=`<table><tbody><tr><td>FPS trung bình</td><td style="color:${v[1]}">${fps.toFixed(1)}</td></tr>
       <tr><td>FPS thấp 5%</td><td>${(1000/p95).toFixed(1)}</td></tr><tr><td>FPS thấp 1%</td><td>${(1000/p99).toFixed(1)}</td></tr>
       <tr><td>Thời gian khung</td><td>${avg.toFixed(1)} ms</td></tr><tr><td>Số khung</td><td>${s.length}</td></tr>
       <tr><td>Kết luận</td><td style="color:${v[1]}">${v[0]}</td></tr></tbody></table>`;
-    try{ if(/^\d+\.\d+\.\d+\.\d+$/.test(location.hostname)) fetch('/fps',{method:'POST',headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({fpsAvg:+fps.toFixed(1),frameMs:+avg.toFixed(2),frames:s.length,calls:info.calls,tris:info.triangles,ua:navigator.userAgent,at:new Date().toISOString()})}).catch(()=>{});}catch(e){}
-  },dur);
+  },12000);
 }
 // ---------- chẩn đoán lỗi tự động ----------
 let fddIdx=null;
@@ -1116,7 +1044,7 @@ function mountScene(){
 }
 // Đẩy trạng thái toà nhà lên cảnh: màu tầng, cờ cảnh báo, đèn theo lịch.
 function syncScene(force){
-  if (!window.SCENE || !SCENE.ready || view.tab!=='tower' || view.towerView!=='khu') return;
+  if (!window.SCENE || !SCENE.ready || view.tab!=='tower') return;
   if (force) SCENE.reset();
   const nhom = {};
   BLD.floors.forEach(f=>{
@@ -1142,18 +1070,6 @@ function syncScene(force){
   SCENE.baoDong(ds);
   SCENE.den(inSchedule());
 }
-function setTowerView(v){
-  view.towerView = v;
-  $('#scene').hidden = v!=='khu';
-  $('#stage').hidden = v!=='khoi';
-  $('#hint3d').textContent = v==='khu'
-    ? 'Chạm vào một tầng trong phối cảnh để vào quản lý tầng'
-    : 'Chạm vào một sàn để vào quản lý tầng';
-  document.querySelectorAll('[data-tv]').forEach(b=>b.classList.toggle('on', b.dataset.tv===v));
-  if (v==='khu'){ mountScene(); syncScene(true); }
-  else { resize3D(); fit3D(); dirty=true; }
-}
-
 // ---------- bảng thống kê ----------
 function renderDash(){
   if (!window.DASH) return;
@@ -1205,7 +1121,7 @@ function histCtx(){
 function refresh(){ runFDD(); if(window.HLT) HLT.scan(devices, floorOf); syncScene();
   if(window.HIST) HIST.tick(histCtx);
   if(window.AUTH && AUTH.checkIdle()) window.__lockUI.show();
-  paint3D(); renderHeader(); renderRail();
+  renderHeader(); renderRail();
   if(view.tab==='tower') renderTower();
   else if(view.tab==='floor') renderFloor();
   else if(view.tab==='alarms') renderAlarms();
@@ -1229,8 +1145,7 @@ AL.onRaise = a => { if(window.HIST) HIST.noteAlarm(a); };
 AL.onEscalate = (a,lv)=>{ toast(`Leo thang cấp ${lv}: ${a.dev.tag} · ${a.msg} → ${AL.ESC_TO[lv]}`);
   logCmd(`Leo thang cấp ${lv} · ${a.dev.tag} · ${a.msg}`); };
 runModules(inSchedule()); HLT.scan(devices, floorOf);
-document.querySelectorAll('[data-tv]').forEach(b=>b.onclick=()=>setTowerView(b.dataset.tv));
-paint3D(); resize3D(); fit3D(); runFDD(); setTab('tower'); refresh();
+runFDD(); setTab('tower'); refresh();
 $('#loading').remove();
 setInterval(()=>{ if(document.hidden) return; tick(); refresh(); },1500);
 setInterval(()=>{ if(!document.hidden) renderHeader(); },1000);

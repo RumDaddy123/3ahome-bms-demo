@@ -53,8 +53,8 @@ Khi chưa cấu hình máy chủ, phần mềm lưu tạm trong trình duyệt �
 
 ## Phối cảnh 3D khu đất
 
-Thẻ **Tổng quan** có hai chế độ xem: **Phối cảnh khu** (mô hình thật của khu đất, kèm đường,
-cây, xe, nắng theo giờ thật tại công trình) và **Sơ đồ khối** (mô hình khối đơn giản, nhẹ).
+Thẻ **Tổng quan** là mô hình thật của khu đất, kèm đường, cây, xe và nắng theo giờ thật tại
+công trình. Mô hình khối đơn giản trước đây đã bỏ.
 
 Mô hình nằm trong `phoi-canh-3d/` và chạy trong iframe riêng, nói chuyện với phần mềm bằng
 `postMessage` (`scene.js`). Nhờ tách khung mà mô hình nặng không kéo chậm phần vận hành, và
@@ -70,7 +70,11 @@ Phần mềm đẩy lên cảnh:
 Cảnh gửi về: chạm vào một tầng thì phần mềm mở đúng tầng đó; chạm vào cờ thì mở cảnh báo
 tương ứng. Mở tầng từ bất cứ đâu trong phần mềm thì cảnh cũng bay tới tầng đó.
 
-Tầng hầm không thể hiện được trên khối nhà nên bỏ qua; chọn hầm ở thanh tầng bên phải.
+Thanh tầng bên phải phủ trên phối cảnh, chọn tầng nào thì cảnh bay tới tầng đó. Tầng hầm
+không thể hiện được trên khối nhà nên không tô màu, nhưng vẫn mở quản lý được từ thanh này.
+
+Phần đo khung hình chuyển sang đo **3D từng tầng** — phối cảnh khu chạy trong khung riêng nên
+không đo từ phần mềm được, phải dùng công cụ của trình duyệt.
 
 Gói cảnh nặng khoảng 9 MB (mô hình GLB nhúng trong `canh.json`), nên lần mở đầu mất vài giây.
 Đường, nhà và cầu lấy từ OpenStreetMap, giấy phép buộc ghi nguồn — dòng ghi nguồn ở góc dưới

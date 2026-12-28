@@ -44,19 +44,10 @@ main{position:relative;overflow:hidden}
 .pane{position:absolute;inset:0;display:grid;overflow:hidden}
 /* ---- tổng quan ---- */
 #pane-tower{grid-template-rows:minmax(42%,1fr) auto}
-#pane-tower>#scene,#pane-tower>#stage{grid-row:1;grid-column:1}
 #scene{position:relative;overflow:hidden;background:#0f1218}
 #scene iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
-.sload{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px;text-align:center;padding:20px;pointer-events:none}
-.tviews{position:absolute;left:10px;top:10px;z-index:7;display:flex;gap:4px;background:rgba(11,15,22,.74);backdrop-filter:blur(8px);border:1px solid var(--line-2);border-radius:9px;padding:3px}
-.tviews button{border-radius:7px;padding:6px 10px;font-size:11.5px;font-weight:600;color:var(--ink-2);min-height:30px}
-.tviews button.on{background:var(--accent);color:#06222A}
-.hint3d{top:48px}
-#stage{position:relative;overflow:hidden;background:radial-gradient(120% 90% at 50% 0%, #16202E 0%, #0B0F16 60%)}
-#stage canvas{display:block;width:100%!important;height:100%!important;touch-action:none}
-#fps{position:absolute;left:10px;bottom:8px;font-family:var(--mono);font-size:10.5px;color:var(--muted);pointer-events:none}
-#fps b{color:var(--ok)}
-.hint3d{position:absolute;left:10px;top:10px;font-size:11.5px;color:var(--muted);background:rgba(11,15,22,.7);padding:5px 9px;border-radius:7px;pointer-events:none}
+.sload{position:absolute;inset:0;z-index:4;display:grid;place-items:center;color:var(--muted);font-size:13px;text-align:center;padding:20px;pointer-events:none}
+.hint3d{position:absolute;z-index:6;left:10px;top:10px;font-size:11.5px;color:var(--muted);background:rgba(11,15,22,.7);padding:5px 9px;border-radius:7px;pointer-events:none}
 #ovBody{overflow-y:auto;padding:12px 14px calc(14px + var(--sb));display:grid;gap:12px;align-content:start;background:var(--panel);border-top:1px solid var(--line)}
 .ovsec{display:grid;gap:6px}
 .ovh{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
@@ -365,7 +356,7 @@ svg.riser .rr{fill:#A6B0C0;font-size:10px;text-anchor:end;font-family:var(--mono
 #opBody textarea{background:var(--bg);border:1px solid var(--line-2);border-radius:9px;padding:10px;color:var(--ink);font:inherit;font-size:13px;resize:vertical}
 .toast{position:fixed;left:50%;bottom:calc(74px + var(--sb));transform:translateX(-50%) translateY(14px);background:var(--ink);color:#0B0F16;padding:10px 15px;border-radius:9px;font-size:13px;font-weight:600;z-index:40;opacity:0;transition:opacity .18s,transform .18s;pointer-events:none;max-width:calc(100vw - 28px);text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
-.loading{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:13px;z-index:9;text-align:center;padding:20px}
+.loading{position:absolute;inset:0;z-index:8;display:grid;place-items:center;color:var(--muted);font-size:13px;z-index:9;text-align:center;padding:20px}
 @media (min-width:980px){
   #app{grid-template-rows:auto auto 1fr}
   .tabbar{grid-template-columns:repeat(6,132px);justify-content:start;border-top:0;border-bottom:1px solid var(--line);order:-1}
@@ -398,12 +389,10 @@ svg.riser .rr{fill:#A6B0C0;font-size:10px;text-anchor:end;font-family:var(--mono
   </div>
   <main>
     <section class="pane" id="pane-tower">
-      <div class="tviews"><button data-tv="khu" class="on">Phối cảnh khu</button><button data-tv="khoi">Sơ đồ khối</button></div>
-      <div id="scene"><div class="sload" id="sload">Đang tải phối cảnh khu đất…</div></div>
-      <div id="stage">
+      <div id="scene">
         <div class="loading" id="loading">Đang dựng mô hình…</div>
-        <div class="hint3d" id="hint3d">Chạm vào một sàn để vào quản lý tầng</div>
-        <div id="fps"></div>
+        <div class="sload" id="sload">Đang tải phối cảnh khu đất…</div>
+        <div class="hint3d" id="hint3d">Chạm vào một tầng trong phối cảnh để vào quản lý tầng</div>
         <div id="floors"></div>
       </div>
       <div id="ovBody"></div>
@@ -474,23 +463,23 @@ svg.riser .rr{fill:#A6B0C0;font-size:10px;text-anchor:end;font-family:var(--mono
 <div class="toast" id="toast"></div>
 <span id="alCount" hidden></span>
 
-<script src="tags.js?v=7"></script>
-<script src="scene.js?v=7"></script>
-<script src="site.js?v=7"></script>
-<script src="auth.js?v=7"></script>
-<script src="history.js?v=7"></script>
-<script src="stats.js?v=7"></script>
-<script src="dash.js?v=7"></script>
-<script src="plan.js?v=7"></script>
-<script src="alarms.js?v=7"></script>
-<script src="health.js?v=7"></script>
-<script src="energy.js?v=7"></script>
-<script src="work.js?v=7"></script>
-<script src="occ.js?v=7"></script>
+<script src="tags.js?v=8"></script>
+<script src="scene.js?v=8"></script>
+<script src="site.js?v=8"></script>
+<script src="auth.js?v=8"></script>
+<script src="history.js?v=8"></script>
+<script src="stats.js?v=8"></script>
+<script src="dash.js?v=8"></script>
+<script src="plan.js?v=8"></script>
+<script src="alarms.js?v=8"></script>
+<script src="health.js?v=8"></script>
+<script src="energy.js?v=8"></script>
+<script src="work.js?v=8"></script>
+<script src="occ.js?v=8"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="floor3d.js?v=7"></script>
-<script src="fdd.js?v=7"></script>
-<script src="ops.js?v=7"></script>
+<script src="floor3d.js?v=8"></script>
+<script src="fdd.js?v=8"></script>
+<script src="ops.js?v=8"></script>
 <script>
 (function(){
   var el=document.getElementById('loading');
