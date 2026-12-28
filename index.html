@@ -99,10 +99,11 @@ svg.riser .rl2{fill:#D5DCE8;font-size:11px;font-family:var(--font)}
 svg.riser .rb{fill:#0B0F16;font-size:8.5px;font-weight:700;text-anchor:middle;font-family:var(--mono)}
 svg.riser .rr{fill:#A6B0C0;font-size:10px;text-anchor:end;font-family:var(--mono)}
 /* ---- rail tầng ---- */
-#floors{position:absolute;right:8px;top:8px;bottom:8px;z-index:6;z-index:6;display:flex;flex-direction:column-reverse;gap:3px;overflow-y:auto;scrollbar-width:none;align-items:flex-end}
+#floors{position:absolute;right:8px;top:8px;bottom:8px;z-index:6;display:flex;flex-direction:column;gap:3px;overflow-y:auto;scrollbar-width:none;align-items:flex-end}
 #floors::-webkit-scrollbar{display:none}
 #floors button{flex:none;width:40px;min-height:28px;border:1px solid var(--line-2);background:rgba(19,25,36,.92);backdrop-filter:blur(8px);border-radius:8px;font-size:11px;font-weight:700;color:var(--ink-2);font-family:var(--mono);position:relative}
 #floors button.on{background:var(--accent);border-color:var(--accent);color:#06222A}
+#floors button.hot{border-color:var(--accent);color:var(--accent);background:rgba(39,200,214,.2)}
 #floors .dot{position:absolute;top:3px;right:3px;width:6px;height:6px;border-radius:50%}
 /* ---- panes phụ ---- */
 #alBody,#pfBody{overflow-y:auto;padding:12px 14px calc(16px + var(--sb));display:grid;gap:10px;align-content:start}
@@ -463,23 +464,23 @@ svg.riser .rr{fill:#A6B0C0;font-size:10px;text-anchor:end;font-family:var(--mono
 <div class="toast" id="toast"></div>
 <span id="alCount" hidden></span>
 
-<script src="tags.js?v=8"></script>
-<script src="scene.js?v=8"></script>
-<script src="site.js?v=8"></script>
-<script src="auth.js?v=8"></script>
-<script src="history.js?v=8"></script>
-<script src="stats.js?v=8"></script>
-<script src="dash.js?v=8"></script>
-<script src="plan.js?v=8"></script>
-<script src="alarms.js?v=8"></script>
-<script src="health.js?v=8"></script>
-<script src="energy.js?v=8"></script>
-<script src="work.js?v=8"></script>
-<script src="occ.js?v=8"></script>
+<script src="tags.js?v=9"></script>
+<script src="scene.js?v=9"></script>
+<script src="site.js?v=9"></script>
+<script src="auth.js?v=9"></script>
+<script src="history.js?v=9"></script>
+<script src="stats.js?v=9"></script>
+<script src="dash.js?v=9"></script>
+<script src="plan.js?v=9"></script>
+<script src="alarms.js?v=9"></script>
+<script src="health.js?v=9"></script>
+<script src="energy.js?v=9"></script>
+<script src="work.js?v=9"></script>
+<script src="occ.js?v=9"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="floor3d.js?v=8"></script>
-<script src="fdd.js?v=8"></script>
-<script src="ops.js?v=8"></script>
+<script src="floor3d.js?v=9"></script>
+<script src="fdd.js?v=9"></script>
+<script src="ops.js?v=9"></script>
 <script>
 (function(){
   var el=document.getElementById('loading');

@@ -6,9 +6,10 @@
  *
  * Lệnh: hoi · bay-toi {toa, tang?} · toan-canh · to-mau {toa, tang?, mau, do_dam?, nhap_nhay?} ·
  * xoa-mau {toa?} · canh-bao {ma, toa, tang?, chu, mau?} · xoa-canh-bao {ma?} ·
- * den {toa?, tang?, bat: true | false | null} · gio {gio: "HH:MM" | null}.
+ * den {toa?, tang?, bat: true | false | null} · gio {gio: "HH:MM" | null} ·
+ * ten-tang {toa, ten: {số tầng: "tên hiện ra"}}.
  * Sự kiện: san-sang {toa: [{ten, so_tang}]} · bam {toa, tang} · bam-canh-bao {ma} ·
- * loi {lenh, ly_do}.
+ * ngam {toa, tang} khi rê chuột lên một tầng, {toa: null} khi rời ra · loi {lenh, ly_do}.
  *
  * Chỉ nghe trang đang nhúng mình, cùng gốc hoặc gốc ghi trong <meta name="fp3d-nguon">.
  */
@@ -113,6 +114,15 @@ export class CauNoi {
     });
     const el = this.canh.may.domElement;
     el.addEventListener("pointerdown", (e) => { this.xuong = [e.clientX, e.clientY, e.timeStamp]; });
+    // Rê chuột lên một tầng thì hiện tên tầng ngay tại con trỏ và báo cho trang chủ,
+    // để thanh chọn tầng bên đó sáng theo. Chuột cảm ứng không có trạng thái rê nên bỏ qua.
+    el.addEventListener("pointermove", (e) => {
+      if (e.pointerType === "touch" || this.xuong || this.canh.bay?.dang) return;
+      if (e.timeStamp - (this.ngam_luc || 0) < 60) return;          // tia quét tốn, đừng quét mỗi pixel
+      this.ngam_luc = e.timeStamp;
+      this.ngam(e.clientX, e.clientY);
+    });
+    el.addEventListener("pointerleave", () => this.boNgam());
     el.addEventListener("pointerup", (e) => {
       if (!this.xuong || e.button || this.canh.bay?.dang) return;
       const [x, y, t] = this.xuong;
@@ -184,6 +194,12 @@ export class CauNoi {
         const t = d.toa === undefined ? null : this._toa(d.toa);
         const tang = t ? this._tang(t, d.tang) : null;
         this.den(t ? [t] : this.toa, tang, d.bat);
+        break;
+      }
+      case "ten-tang": {
+        const t = this._toa(d.toa);
+        if (!d.ten || typeof d.ten !== "object") throw new Error("ten-tang cần ten");
+        (this.ten_tang ||= {})[t.ten] = d.ten;
         break;
       }
       case "gio": {
@@ -337,18 +353,73 @@ export class CauNoi {
     return null;
   }
 
-  bam(cx, cy) {
-    const { canh } = this, r = canh.may.domElement.getBoundingClientRect();
+  _tia(cx, cy) {
+    const r = this.canh.may.domElement.getBoundingClientRect();
     const tia = new THREE.Raycaster();
     tia.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, 1 - (cy - r.top) / r.height * 2),
-                      canh.may_anh);
-    for (const [ma, b] of this.bao)
-      if (tia.intersectObject(b.sp).length) return this.gui({ su_kien: "bam-canh-bao", ma });
+                      this.canh.may_anh);
+    return tia;
+  }
+
+  /** Toà và tầng dưới con trỏ, hoặc ``null``. */
+  _duoiTro(tia) {
     // Vật đầu tiên tia chạm phải; xe và cây (vẽ hàng loạt), nhãn thì bỏ qua.
     const hien = (o) => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
-    const trung = tia.intersectObjects(canh.canh.children, true)
+    const trung = tia.intersectObjects(this.canh.canh.children, true)
       .find((h) => h.object.isMesh && !h.object.isInstancedMesh && hien(h.object));
-    const o = trung && this.taiDiem(trung.point);
+    return (trung && this.taiDiem(trung.point)) || null;
+  }
+
+  /* ── Rê chuột lên tầng ──────────────────────────────────── */
+
+  // Khối nhà trong cảnh có thể cao hơn số tầng hệ BMS quản lý; nói thẳng ra
+  // thay vì hiện một tên tầng không có thật.
+  _tenTang(toa, tang) {
+    const m = this.ten_tang && this.ten_tang[toa];
+    if (!m) return `${toa} · Tầng ${tang}`;      // toà khác trong khu, không thuộc hệ BMS này
+    return m[tang] || `Tầng ${tang} · ngoài phạm vi quản lý`;
+  }
+
+  _hop(chu) {
+    if (!this.o_chu) {
+      this.o_chu = document.createElement("div");
+      Object.assign(this.o_chu.style, {
+        position: "fixed", zIndex: "30", pointerEvents: "none", padding: "5px 10px",
+        borderRadius: "8px", font: "600 12.5px/1.3 system-ui, sans-serif", whiteSpace: "nowrap",
+        background: "rgba(15,18,24,.93)", color: "#fff", border: "1px solid rgba(255,255,255,.2)",
+        transform: "translate(-50%, -150%)", boxShadow: "0 4px 14px rgba(0,0,0,.4)",
+      });
+      document.body.appendChild(this.o_chu);
+    }
+    this.o_chu.textContent = chu;
+    this.o_chu.hidden = false;
+  }
+
+  ngam(cx, cy) {
+    const o = this._duoiTro(this._tia(cx, cy));
+    this.canh.may.domElement.style.cursor = o ? "pointer" : "grab";
+    if (!o) return this.boNgam();
+    if (this.o_chu) { this.o_chu.style.left = `${cx}px`; this.o_chu.style.top = `${cy}px`; }
+    if (this.dang_ngam && this.dang_ngam.toa === o.toa.ten && this.dang_ngam.tang === o.tang) return;
+    this.dang_ngam = { toa: o.toa.ten, tang: o.tang };
+    this._hop(this._tenTang(o.toa.ten, o.tang));
+    this.o_chu.style.left = `${cx}px`;
+    this.o_chu.style.top = `${cy}px`;
+    this.gui({ su_kien: "ngam", toa: o.toa.ten, tang: o.tang });
+  }
+
+  boNgam() {
+    if (!this.dang_ngam) return;
+    this.dang_ngam = null;
+    if (this.o_chu) this.o_chu.hidden = true;
+    this.gui({ su_kien: "ngam", toa: null, tang: null });
+  }
+
+  bam(cx, cy) {
+    const { canh } = this, tia = this._tia(cx, cy);
+    for (const [ma, b] of this.bao)
+      if (tia.intersectObject(b.sp).length) return this.gui({ su_kien: "bam-canh-bao", ma });
+    const o = this._duoiTro(tia);
     if (!o) return;
     const kho = new Map(), vat = this._vat(MAU_CHON, 0.8);
     if (this.chop) this._bo(this.chop.kho, "chop");

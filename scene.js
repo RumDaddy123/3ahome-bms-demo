@@ -5,7 +5,7 @@
 window.SCENE = (function(){
 
 let frame=null, ready=false, toaTen=null, soTang=0;
-let onPick=null, onBao=null, onReady=null;
+let onPick=null, onBao=null, onReady=null, onHover=null;
 let lastMau='', lastBao='', lastDen='';          // chỉ gửi lại khi thật sự đổi
 
 const cfg = () => (window.SITE && SITE.cfg.scene) || {};
@@ -20,7 +20,7 @@ function send(lenh, them){
 // Dựng khung một lần. Mô hình nặng nên chỉ nạp khi người dùng thật sự mở phối cảnh.
 function mount(box, opts){
   opts = opts || {};
-  onPick = opts.onPick; onBao = opts.onBao; onReady = opts.onReady;
+  onPick = opts.onPick; onBao = opts.onBao; onReady = opts.onReady; onHover = opts.onHover;
   if (frame) return frame;
   const c = cfg();
   frame = document.createElement('iframe');
@@ -51,6 +51,7 @@ window.addEventListener('message', e=>{
     return;
   }
   if (d.su_kien === 'bam' && d.toa === toaTen && onPick) onPick(d.tang);
+  if (d.su_kien === 'ngam' && onHover) onHover(d.toa === toaTen ? d.tang : null);
   if (d.su_kien === 'bam-canh-bao' && onBao) onBao(d.ma);
   if (d.su_kien === 'loi') console.warn('Phối cảnh 3D từ chối lệnh', d.lenh, '·', d.ly_do);
 });
@@ -83,6 +84,10 @@ function baoDong(ds){
   });
 }
 
+// ---------- tên tầng hiện trong cảnh ----------
+// Cảnh chỉ biết tầng theo số thứ tự; tên thật (Tầng 12, Hầm 1, Mái) là của hệ BMS.
+function tenTang(map){ if(!ready || !toaTen) return; send('ten-tang', {toa:toaTen, ten:map}); }
+
 // ---------- đèn theo lịch vận hành ----------
 function den(bat){
   if (!ready || !toaTen) return;
@@ -98,7 +103,7 @@ const toanCanh = () => send('toan-canh');
 const gio = g => send('gio', {gio:g});
 const reset = () => { lastMau=lastBao=lastDen=''; };
 
-return { mount, paint, baoDong, den, bayToi, toanCanh, gio, reset,
+return { mount, paint, baoDong, den, bayToi, toanCanh, gio, reset, tenTang,
   get ready(){ return ready; }, get toa(){ return toaTen; }, get soTang(){ return soTang; },
   get frame(){ return frame; } };
 })();

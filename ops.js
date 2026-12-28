@@ -8,7 +8,7 @@ const HEX={ok:0x2BD37A, warn:0xF5B23C, alarm:0xFF5A5A, off:0x5A6678};
 const ST_VN={ok:'Bình thường', warn:'Cảnh báo', alarm:'Sự cố', off:'Mất kết nối'};
 const worstOf = ds => ds.reduce((m,d)=>d.status==='alarm'?'alarm':((d.status==='warn'||d.status==='off')&&m!=='alarm'?(d.status==='off'?'off':'warn'):m),'ok');
 
-const view={tab:'tower', floor:'F10', sub:'plan', sel:null, alFilter:'all', ackFor:null,
+const view={tab:'tower', floor:'F10', hotFloor:null, sub:'plan', sel:null, alFilter:'all', ackFor:null,
   shelveFor:null, opSub:'health', wkFilter:'open', wkFor:null, fddCat:'all'};
 const OPS = { connected:true, lastTick:Date.now(), kwh:0,
   sched:{on:'07:00', off:'18:00', mode:'auto', sat:true, sun:false},
@@ -410,7 +410,8 @@ function renderHeader(){
 function renderRail(){
   $('#floors').innerHTML = BLD.floors.slice().reverse().map(f=>{
     const w=worstOf(floorDevs(f.id));
-    return `<button data-f="${f.id}" class="${view.tab==='floor'&&view.floor===f.id?'on':''}">${f.id.replace('F','')}${w!=='ok'?`<span class="dot" style="background:${COL[w]}"></span>`:''}</button>`;
+    const cls=[view.tab==='floor'&&view.floor===f.id?'on':'', view.hotFloor===f.id?'hot':''].filter(Boolean).join(' ');
+    return `<button data-f="${f.id}" class="${cls}">${f.id.replace('F','')}${w!=='ok'?`<span class="dot" style="background:${COL[w]}"></span>`:''}</button>`;
   }).join('');
 }
 // ---------- điều hướng ----------
@@ -1036,7 +1037,12 @@ function floorFromScene(n){
 function mountScene(){
   if (!window.SCENE || SCENE.frame) return;
   SCENE.mount($('#scene'), {
-    onReady: ()=>{ const l=$('#sload'); if(l) l.hidden=true; syncScene(true); },
+    onReady: ()=>{ const l=$('#sload'); if(l) l.hidden=true;
+      const ten={}; BLD.floors.forEach(f=>{ const n=sceneFloor(f.id); if(n!=null) ten[n]=f.name; });
+      SCENE.tenTang(ten); syncScene(true); },
+    onHover: n=>{ const fid = n==null ? null : floorFromScene(n);
+      if (fid===view.hotFloor) return;
+      view.hotFloor=fid; renderRail(); },
     onPick: n=>{ const fid=floorFromScene(n); if(fid) openFloor(fid);
       else toast('Tầng hầm không hiện trên phối cảnh, chọn ở thanh tầng bên phải'); },
     onBao: ma=>{ const a=AL.get(ma); if(a){ setTab('alarms'); openDev(a.dev); } },

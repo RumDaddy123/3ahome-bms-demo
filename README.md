@@ -68,7 +68,15 @@ Phần mềm đẩy lên cảnh:
 - **Đèn** tắt khi ngoài giờ vận hành.
 
 Cảnh gửi về: chạm vào một tầng thì phần mềm mở đúng tầng đó; chạm vào cờ thì mở cảnh báo
-tương ứng. Mở tầng từ bất cứ đâu trong phần mềm thì cảnh cũng bay tới tầng đó.
+tương ứng. Rê chuột lên một tầng thì hiện tên tầng ngay tại con trỏ và nút tương ứng trên
+thanh tầng sáng lên. Mở tầng từ bất cứ đâu trong phần mềm thì cảnh cũng bay tới tầng đó.
+
+Tên tầng hiện trong cảnh do phần mềm gửi sang (lệnh `ten-tang`), nên đọc đúng tên của hệ BMS
+(Tầng 12, Tum, Mái) chứ không phải số thứ tự khối nhà. Khối nhà trong cảnh cao hơn số tầng
+hệ BMS quản lý thì phần dư ghi rõ "ngoài phạm vi quản lý"; toà khác trong khu thì hiện kèm
+tên toà.
+
+Thanh tầng xếp từ mái xuống hầm, đúng chiều của toà nhà.
 
 Thanh tầng bên phải phủ trên phối cảnh, chọn tầng nào thì cảnh bay tới tầng đó. Tầng hầm
 không thể hiện được trên khối nhà nên không tô màu, nhưng vẫn mở quản lý được từ thanh này.
